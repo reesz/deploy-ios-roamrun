@@ -11,7 +11,13 @@ Use the installed `deploy-ios` command, normally at `~/.local/bin/deploy-ios`. I
 
 - Run `deploy-ios devices` and `deploy-ios status`. Read `deploy-ios groups` if a group was requested. In a sandbox, use normal host access for CoreDevice, Xcode signing, the queue, or Tailscale. A sandbox error alone does not establish that the phone is offline.
 - Respect the requested project, scheme, configuration and devices. Resolve a named destination to its saved RoamRun name. Use `--device` repeatedly for multiple devices. Use `--group NAME` or `--all` only if that set was requested. If the intended targets are unclear, clarify before installing.
-- Check `deploy-ios doctor` for problems. A new phone needs Developer Mode, Xcode trust and an individual RoamRun mapping. `deploy-ios setup` opens RoamRun. Pair nearby, add the corresponding Tailscale peer and start its bridge. Cellular can preserve a bridged session only after Ready for Xcode. On this Wi-Fi indicates local Xcode discovery. Reconnecting a lost bridge requires Wi-Fi, including another device’s hotspot.
+- Check the selected app in `deploy-ios doctor`. A new phone needs Developer Mode, Xcode trust and an individual RoamRun mapping. `deploy-ios setup` opens the chosen app. Pair nearby, add the corresponding Tailscale peer and start its bridge.
+
+## Moving to cellular
+
+- Start on Wi-Fi with Tailscale active and **Settings → Network → Keep debugging on cellular** enabled. On a different Wi-Fi wait for **Ready for Xcode**. A lost session needs Wi-Fi again.
+- On the Mac's Wi-Fi use **RoamRun Handoff.app** from the fork. Explain the temporary Mac filter, admin prompt and mobile data cost before starting a handoff. Handle one iPhone at a time. Unplug USB and keep the phone unlocked. From **On this Wi-Fi**, enable **Cellular handoff** for the selected phone. Let the user handle macOS authorization.
+- Only at **Ready to switch** tell the user to disable Wi-Fi on that phone. Confirm **Cellular active**, **Local filter → Released**, and fresh Xcode checks. The filter expires within ten minutes. Keepalive can run for up to an hour. Use **Stop Handoff** and rejoin Wi-Fi to restore local access.
 
 ## Build and deliver
 

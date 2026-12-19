@@ -39,6 +39,39 @@ def ipa(path, version="8", devices=("PHONE1","PHONE2"), dev=False, days=180, ext
     return str(path)
 
 
+class RoamRunSelectionTest(unittest.TestCase):
+    def test_prefers_complete_handoff_bundle(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root)
+            stock = ("/Applications/RoamRun.app", "/opt/homebrew/bin/roamrun")
+            self.assertEqual(dep.roamrun_paths(home), stock)
+            app = home / "Applications/RoamRun Handoff.app"
+            binary = app / "Contents/MacOS/RoamRun"
+            helper = app / "Contents/Resources/deploy-ios-bridge"
+            binary.parent.mkdir(parents=True)
+            binary.touch(mode=0o755)
+            self.assertEqual(dep.roamrun_paths(home), stock)
+            helper.parent.mkdir()
+            helper.touch()
+            self.assertEqual(dep.roamrun_paths(home), (str(app), str(binary)))
+            binary.chmod(0o600)
+            self.assertEqual(dep.roamrun_paths(home), stock)
+
+    def test_setup_and_ota_use_selected_build(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(dep, "ROOT", Path(root)), \
+                patch.object(dep, "RR_APP", "Selected.app"), patch.object(dep, "RR", "selected-cli"), \
+                patch.object(dep, "run") as run, redirect_stdout(io.StringIO()):
+            self.assertEqual(dep.main(["setup"]), 0)
+            run.assert_called_once_with(["/usr/bin/open", "Selected.app"])
+            run.reset_mock()
+            run.side_effect = [None, dep.Problem("simulated OTA failure")]
+            with patch.object(dep, "tailnet", return_value=("https://test.invalid:41443", {})), \
+                    self.assertRaisesRegex(dep.Problem, "simulated OTA failure"):
+                dep.publish("test.ipa", [])
+            self.assertEqual(run.call_args_list[0].args[0], ["/usr/bin/open", "-gj", "Selected.app"])
+            self.assertEqual(run.call_args_list[1].args[0], ["selected-cli", "ota", "test.ipa"])
+
+
 class DeployTest(unittest.TestCase):
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()

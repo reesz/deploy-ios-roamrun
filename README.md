@@ -1,50 +1,94 @@
 # deploy-ios-roamrun
 
-Build an iOS app on a Mac and install it on one or more paired iPhones or iPads. `deploy-ios` uses Xcode for signing and [RoamRun](https://github.com/mh-mobile/RoamRun) for remote connections over Tailscale. It can queue a locked device, retry an offline device, or publish an eligible build for manual installation in Safari.
+Build an iOS app on a Mac and install it on one or more paired iPhones or iPads. `deploy-ios` uses Xcode for signing and the [RoamRun cellular handoff fork](#2-build-the-roamrun-fork-and-install-deploy-ios) for remote connections over Tailscale. It can queue a locked device, retry an offline device, or publish an eligible build for manual installation in Safari.
 
 **Start with direct delivery.** The first-install example below disables over-the-air (OTA) publication and retries. The default deployment command can publish a build to your tailnet if a device is unreachable. Review [private OTA](#private-ota) before using that default.
 
 ## Set up another Mac
 
-Set up each Mac independently. Clone the source, then create signing credentials, device pairings and RoamRun mappings on the new Mac. Keep the old Mac’s Keychain, profiles, device records, queues and logs on that Mac.
+**Using Codex or Claude Code?** Copy the [complete setup prompt](SETUP_PROMPT.md) into a new session on the other Mac. For a manual install, follow the steps below. The two public repositories contain source code. Create signing credentials, device pairings and RoamRun mappings on this Mac. Leave the old Mac’s Keychain, profiles, device records, queues and logs in place.
 
 ### 1. Prepare Xcode and Tailscale
 
-- Use an Apple silicon Mac with an administrator account, [Homebrew](https://brew.sh/) under `/opt/homebrew`, and the full Xcode app. [RoamRun requirements](https://github.com/mh-mobile/RoamRun/blob/main/docs/install.md) include macOS 13 or later, iOS or iPadOS 17.4 or later and an Xcode version that supports your device.
+- Use an Apple silicon Mac with an administrator account, an APFS checkout and full Xcode 26 or newer with support for the device. RoamRun requires iOS or iPadOS 17.4 or newer. Install [rustup](https://rustup.rs/) if missing. The Makefile uses the toolchain pinned in `Rust/RoamRunDevice/rust-toolchain.toml`.
 - Launch Xcode once. Install the iOS components, select Xcode under **Settings → Locations → Command Line Tools**, and sign in under **Settings → Accounts** or **Apple Accounts**. Choose your team in **Signing & Capabilities** for the app and each extension.
 - Install [Tailscale](https://tailscale.com/download) on both the Mac and the device. Connect them to the same tailnet. The CLI expects the Mac app at `/Applications/Tailscale.app`.
 - For OTA, enable [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) in the tailnet’s DNS settings. Restrict access to trusted devices. Choose a nonidentifying machine name before requesting a certificate because certificate names can appear in public transparency logs. Keep Funnel off.
 
-### 2. Install RoamRun and the command
+### 2. Build the RoamRun fork and install deploy-ios
 
-Run these checks as the logged-in user in Terminal. Use the Homebrew cask so the app and the `roamrun` executable are both installed.
+Use the **RoamRun fork** on `feature/cellular-handoff` for the same-Wi-Fi switch. The upstream Homebrew cask lacks this feature. Both apps use the same bundle ID and settings. Keep any existing stock app, quit it before opening the fork and run only one copy at a time.
 
-```sh
-xcodebuild -version
-xcrun --find devicectl
-brew install --cask mh-mobile/tap/roamrun
-/opt/homebrew/bin/roamrun version
-```
-
-On this repository’s GitHub page, copy the HTTPS URL under **Code**. Replace `REPOSITORY_URL` below with that URL. Pick a permanent, trusted checkout location because the retry agent runs code from it every minute.
+These commands are for a fresh Mac. They resolve both public GitHub repositories by stable ID without requiring a GitHub login. Use a permanent checkout because the retry agent runs code from it every minute. If a folder or link already exists, check its owner and contents before proceeding. Run each block only after the previous block succeeds.
 
 ```sh
-mkdir -p "$HOME/Developer"
-git clone REPOSITORY_URL "$HOME/Developer/deploy-ios-roamrun"
-cd "$HOME/Developer/deploy-ios-roamrun"
-/usr/bin/python3 -IB tests/test_deploy.py
-/usr/bin/python3 -IB install.py
+(
+  set -eu
+  xcodebuild -version
+  xcrun --find devicectl
+  rustup --version
+  mkdir -p "$HOME/Developer"
+  cd "$HOME/Developer"
+  repo_url() {
+    curl -q -fsS -A 'deploy-ios/1.0' "https://api.github.com/repositories/$1" |
+      /usr/bin/plutil -extract clone_url raw -o - -
+  }
+  git clone --branch feature/cellular-handoff "$(repo_url 1503437736)" RoamRun
+  git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
+  git -C RoamRun log -1 --oneline
+  git -C deploy-ios-roamrun log -1 --oneline
+)
 ```
 
-Run the installer without `sudo`. It links the CLI and skills to this checkout and loads a per-user LaunchAgent. If your shell cannot find `deploy-ios`, run the following line and add it once to your shell startup file, usually `~/.zshrc`.
+Review the source before building. The first tested handoff commit is `3f9be05152c1803e58e775f946532b9a76d2c335`, based on upstream v0.15.0. The fork reports the upstream version. Verify the branch, bundled helper and UI to identify it.
+
+```sh
+(
+  set -eu
+  cd "$HOME/Developer/RoamRun"
+  test "$(git branch --show-current)" = feature/cellular-handoff
+  app="$HOME/Applications/RoamRun Handoff.app"
+  cli="$HOME/.local/bin/roamrun"
+  for path in "$app" "$cli"; do
+    if test -e "$path" || test -L "$path"; then
+      echo "Already exists, check before continuing — $path"
+      exit 1
+    fi
+  done
+  /usr/bin/python3 -IB scripts/test-handoff.py
+  make app SIGN_ID=-
+  codesign --verify --deep --strict RoamRun.app
+  cmp Resources/deploy-ios-bridge RoamRun.app/Contents/Resources/deploy-ios-bridge
+  mkdir -p "$HOME/Applications" "$HOME/.local/bin"
+  ditto RoamRun.app "$app"
+  codesign --verify --deep --strict "$app"
+  ln -s "$app/Contents/MacOS/RoamRun" "$cli"
+  "$cli" version
+)
+```
+
+The Python checks simulate filter changes. The helper ships inside the app. This is a locally signed Mac build. macOS may request permissions after a rebuild. The iOS app’s signing team is configured separately in Xcode.
+
+Run the deployment installer as your login user without `sudo`. Put `~/.local/bin` first on PATH in your shell startup file, usually `~/.zshrc`. Skip RoamRun’s optional system-wide CLI installer.
 
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
+(
+  set -eu
+  cd "$HOME/Developer/deploy-ios-roamrun"
+  /usr/bin/python3 -IB tests/test_deploy.py
+  /usr/bin/python3 -IB install.py
+  deploy-ios --version
+  command -v roamrun
+)
 ```
+
+The installer, retry worker, `deploy-ios setup` and OTA use the Handoff bundle when it contains an executable and helper. Existing stock installations can still use the Homebrew app and CLI. Check for **Selected app RoamRun Handoff.app** in the installer output and `deploy-ios doctor`.
 
 | Installed item | Location |
 | --- | --- |
-| CLI | `~/.local/bin/deploy-ios` → `pkg/deploy.py` |
+| RoamRun CLI | `~/.local/bin/roamrun` → `~/Applications/RoamRun Handoff.app/Contents/MacOS/RoamRun` |
+| Deployment CLI | `~/.local/bin/deploy-ios` → `pkg/deploy.py` |
 | Claude Code skill | `~/.claude/skills/deploy-ios` → `pkg/skill` |
 | Codex skill | `~/.codex/skills/deploy-ios` and `~/.agents/skills/deploy-ios` → `pkg/skill` |
 | Retry agent | `~/Library/LaunchAgents/local.deploy-ios.retry.plist` |
@@ -55,7 +99,7 @@ If `CODEX_HOME` is set, the installer uses its `skills` directory in place of `~
 
 1. Connect the unlocked device to **this Mac** over USB. Accept Trust if prompted and confirm the device appears in Xcode. Enable **Settings → Privacy & Security → Developer Mode** on the device, restart and confirm. If the setting is missing, initiate pairing in Xcode first. See [Apple’s device setup](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device).
 2. Run the app once from Xcode to check trust, development signing and provisioning. The app and its extensions need profiles that cover the intended devices.
-3. Run `deploy-ios setup`. In the RoamRun menu bar app, choose **Open RoamRun → Add Device** while connected by USB or on the same Wi-Fi. Allow local network access if macOS asks.
+3. Run `deploy-ios setup` and confirm that **RoamRun Handoff.app** opens. In the RoamRun menu bar app, choose **Open RoamRun → Add Device** while connected by USB or on the same Wi-Fi. Allow local network access if macOS asks.
 4. Match the paired device to its own Tailscale peer. Give it a unique name, such as `Test Phone`, and choose **Start Bridge**. Repeat for each device. If a device already works in Xcode on this Mac, you can start at step 3.
 
 ```sh
@@ -79,16 +123,17 @@ deploy-ios --scheme Client --device "Test Phone" --no-ota --no-queue --launch
 
 The first command selects a destination and project. The second compiles and checks signing. Only the third installs and launches the app. A successful direct install needs no Safari step.
 
-### 5. Test remote Wi-Fi and cellular
+### 5. Move from home Wi-Fi to cellular
 
-Keep the Mac awake, logged in and connected to Tailscale. Unplug the device and join a different Wi-Fi network with internet access, such as another phone’s hotspot. Check the bridge in RoamRun.
+Keep the Mac awake, logged in and connected to Tailscale. This fork lets one iPhone at a time prepare a bridge on the Mac’s Wi-Fi. You can still deploy to multiple devices. No second Wi-Fi network or router changes are needed for handoff.
 
-| RoamRun state | What it means |
-| --- | --- |
-| **On this Wi-Fi** | Xcode reaches the device over the local network. Going straight to cellular from here ends the session. |
-| **Ready for Xcode** | The bridge is active. Try the direct install again before switching to cellular. |
+1. Unplug USB. Leave the phone unlocked, with Wi-Fi and Tailscale on. Finish any pending `deploy-ios` jobs. Enable **RoamRun → Settings → Network → Keep debugging on cellular**.
+2. Select the phone in RoamRun. At **On this Wi-Fi**, turn on **Cellular handoff**. Approve the macOS administrator prompt locally. For up to ten minutes the Mac filters direct pairing and incoming Bonjour for this phone, which can temporarily affect local discovery.
+3. **Wait for Ready to switch.** This means the bridge has live traffic and Xcode has reached the phone. Turn off Wi-Fi on the phone only. Leave Tailscale and cellular data on.
+4. Look for **Cellular active**, **Local filter → Released**, **Tunnel → Live**, and fresh **Xcode** checks beside the **Keepalive** timer. Run `deploy-ios status` and, if desired, repeat the direct install from step 4. The helper checks Xcode about every seven seconds for up to an hour, using mobile data and battery.
+5. Turn off the switch or choose **Stop Handoff**. Rejoin Wi-Fi for direct access. The temporary filter also rolls back automatically if handoff times out.
 
-To keep an active bridge on cellular, enable **RoamRun → Settings → Network → Keep debugging on cellular**. This uses mobile data. A fresh bridge needs Wi-Fi. If the session drops after sleep, a restart or a network change, rejoin Wi-Fi and reconnect. See [RoamRun’s cellular guide](https://github.com/mh-mobile/RoamRun/blob/main/docs/away.md).
+A new bridge still needs Wi-Fi. If the session drops or the phone sleeps, rejoin Wi-Fi and reconnect. If the phone is already on **another Wi-Fi** with internet access, the ordinary bridge can start there. Wait for **Ready for Xcode** before switching to cellular. See `docs/cellular-handoff.md` in the RoamRun checkout for diagnostics.
 
 ## Projects, devices and groups
 
@@ -133,7 +178,7 @@ deploy-ios cancel JOB
 
 **Anyone who can reach the install page can download the IPA and its embedded signing data.** Selecting a device checks provisioning coverage. It does not restrict page access to that device. Review your tailnet access rules first. The CLI refuses publication when it detects Funnel.
 
-RoamRun serves recent builds through [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on HTTPS port `41443` by default. Keep the Mac awake and RoamRun open. For an ad hoc build, use a paid development team, register the intended devices and export **Release Testing** from Xcode Organizer. RoamRun also accepts Enterprise builds. A development-signed `.app` alone cannot be published by RoamRun. See [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) and [RoamRun’s OTA guide](https://github.com/mh-mobile/RoamRun/blob/main/docs/ota.md).
+RoamRun serves recent builds through [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on HTTPS port `41443` by default. Keep the Mac awake and RoamRun open. For an ad hoc build, use a paid development team, register the intended devices and export **Release Testing** from Xcode Organizer. RoamRun also accepts Enterprise builds. A development-signed `.app` alone cannot be published by RoamRun. See [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) and the [upstream RoamRun OTA guide](https://github.com/mh-mobile/RoamRun/blob/main/docs/ota.md).
 
 Choose one of these workflows when you intend to publish.
 
@@ -152,15 +197,18 @@ For manual signing use `--export-options PATH` with a local distribution export 
 
 ## Update or troubleshoot
 
-Review incoming changes before updating the trusted checkout. On each Mac, run the following from the clone.
+Review incoming changes before updating either checkout. For the CLI, run the following on each Mac.
 
 ```sh
-git pull --ff-only
-/usr/bin/python3 -IB tests/test_deploy.py
-deploy-ios doctor
+cd "$HOME/Developer/deploy-ios-roamrun" &&
+  git pull --ff-only &&
+  /usr/bin/python3 -IB tests/test_deploy.py &&
+  deploy-ios doctor
 ```
 
-CLI and worker changes take effect on their next run. Open a new chat for updated skills. Rerun `/usr/bin/python3 -IB install.py` if the installer or LaunchAgent configuration changes.
+CLI and worker changes take effect on their next run. Open a new chat for updated skills. Rerun `/usr/bin/python3 -IB install.py` from the deployment checkout if the installer or LaunchAgent configuration changes.
+
+**Update the fork separately.** Finish installs and stop handoff before quitting RoamRun. From the RoamRun checkout, check that `git branch --show-current` is `feature/cellular-handoff`, then run `git pull --ff-only`, `/usr/bin/python3 -IB scripts/test-handoff.py` and `make app SIGN_ID=-`. Check the signature and helper as in step 2. Move the old Handoff app to a backup location and copy the new bundle to the same path. Leave the CLI link in place. Reopen with `deploy-ios setup`, verify the switch and run `deploy-ios doctor`. Upstream releases and Homebrew upgrades do not update this build.
 
 - **Device unavailable** — Unlock the device, confirm Tailscale is connected at both ends, rejoin Wi-Fi and run `roamrun doctor "Test Phone"`.
 - **Signing fails** — Check the selected team, enabled capabilities and profiles for each app and extension on this Mac.

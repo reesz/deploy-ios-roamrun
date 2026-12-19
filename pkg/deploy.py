@@ -20,8 +20,19 @@ import uuid
 import zipfile
 from urllib.parse import urlparse
 
+
+def roamrun_paths(home):
+    """Keep the CLI and the GUI on the same build, even under launchd."""
+    app = home / "Applications/RoamRun Handoff.app"
+    binary = app / "Contents/MacOS/RoamRun"
+    helper = app / "Contents/Resources/deploy-ios-bridge"
+    if binary.is_file() and os.access(binary, os.X_OK) and helper.is_file():
+        return str(app), str(binary)
+    return "/Applications/RoamRun.app", "/opt/homebrew/bin/roamrun"
+
+
 ROOT = Path.home() / "Library/Application Support/DeployIOS"
-RR = "/opt/homebrew/bin/roamrun"
+RR_APP, RR = roamrun_paths(Path.home())
 TS = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 XCODE = "/usr/bin/xcodebuild"
 XCRUN = "/usr/bin/xcrun"
@@ -373,7 +384,7 @@ def publish(ipa, supported):
         stored = run(["/usr/bin/defaults", "read", BUNDLE, "otaServing"], accept=(0, 1))
         check(len(handlers) == 1 and re.fullmatch(r"http://127\.0\.0\.1:\d+/?", proxy)
               and f'"{port} {proxy}"' in stored.stdout, "OTA port is already in use.")
-    run(["/usr/bin/open", "-gj", "/Applications/RoamRun.app"])
+    run(["/usr/bin/open", "-gj", RR_APP])
     result = run([RR, "ota", ipa], 300)
     # RoamRun stores an IPA before the web listener appears. Check it separately.
     check(url in result.stdout and "WARNING:" not in result.stdout,
@@ -663,6 +674,7 @@ def route(a, tmp, project, path, archive, meta, targets):
 
 
 def doctor():
+    print("Selected app", Path(RR_APP).name)
     print(run([RR, "version"]).stdout.strip())
     print(run([XCODE, "-version"]).stdout.strip().splitlines()[0])
     rows = inventory()
@@ -702,7 +714,7 @@ def main(argv):
     if cmd in ("devices", "status", "doctor", "setup", "queue", "groups"):
         check(len(argv) == 1, f"Usage: deploy-ios {cmd}")
     if cmd == "setup":
-        run(["/usr/bin/open", "/Applications/RoamRun.app"])
+        run(["/usr/bin/open", RR_APP])
         print("In RoamRun choose Add Device, select the paired device and its Tailscale peer, then Start Bridge.")
         return 0
     if cmd == "doctor":

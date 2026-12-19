@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import plistlib
+import runpy
 import subprocess as sp
 import tempfile
 
@@ -77,10 +78,14 @@ def link_checkout():
 
 
 def main():
-    if not Path("/opt/homebrew/bin/roamrun").is_file():
-        raise SystemExit("Install RoamRun first with brew install --cask mh-mobile/tap/roamrun")
     if os.getuid() == 0:
         raise SystemExit("Run under the Mac login user without sudo.")
+    # Use the same selection as the isolated retry worker, independent of shell PATH.
+    deploy = runpy.run_path(str(src / "deploy.py"))
+    app, binary = Path(deploy["RR_APP"]), Path(deploy["RR"])
+    if not app.is_dir() or not binary.is_file() or not os.access(binary, os.X_OK):
+        raise SystemExit("Install RoamRun Handoff.app in ~/Applications first. See README.md.")
+    print("Selected app", app.name)
     if not (root / ".installed").is_file():
         for path in [cli, codex, *links, agent, root / "deploy.py"]:
             if os.path.lexists(path):
