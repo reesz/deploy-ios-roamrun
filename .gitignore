@@ -1,0 +1,36 @@
+# Local development
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+.env
+.env.*
+*.log
+
+# Xcode products and per-user settings
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.app/
+*.ipa
+*.xcarchive/
+*.xcresult/
+*.dSYM/
+ExportOptions.plist
+
+# Signing material and private delivery state
+*.cer
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.pem
+*.key
+*.keychain*
+profiles.json
+groups.json
+queue/
+ota/
