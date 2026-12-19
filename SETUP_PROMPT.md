@@ -1,5 +1,29 @@
 # Set up another Mac
 
+## Private OTA on the Mac building the app
+
+Copy this block for OTA alone. It works with a fresh clone or an existing deployment checkout.
+
+```text
+Set up private OTA on this Mac using the current deploy-ios-roamrun main branch. Use the existing
+checkout if available. Otherwise resolve the public repository URL with
+curl -q -fsS -A 'deploy-ios/1.0' https://api.github.com/repositories/1503363846 | /usr/bin/plutil -extract clone_url raw -o - -
+and clone it under ~/Developer. Verify the origin and branch, preserve local edits and only
+fast-forward a clean checkout after reviewing changes.
+
+Read README.md, ota, pkg/ota.py and pkg/ota.html. Run /usr/bin/python3 -IB tests/test_ota.py,
+then ./ota doctor. Check Xcode, Tailscale, MagicDNS and HTTPS on THIS Mac. Explain any missing
+prerequisite. Leave account and DNS changes to me. If the page would expose existing private
+builds, confirm with me before restarting it. Otherwise run ./ota, verify ./ota status and give
+me this Mac's HTTPS link to open in Safari on each phone. Keep personal details out of Git.
+
+The building Mac hosts its own page. Skip RoamRun, SSH, pairing, handoff and firewall setup.
+Never enable Funnel. Check signing locally. Do not publish a build, install on a phone or
+change signing assets during setup. Show the one command for my IPA, archive or Xcode project.
+```
+
+## Direct Xcode installs, global CLI and retries
+
 Copy the entire block into Codex or Claude Code on the target Mac. It covers a fresh install and checks existing installations before reuse. Physical device tests are optional.
 
 Already installed? Use the [recovery and live cellular handoff prompt](CELLULAR_HANDOFF.md) if the phone disappeared or an agent suggested a second network.
@@ -59,8 +83,8 @@ Preserve unrelated destinations and resolve any conflicts with me. Put ~/.local/
 my shell once. Check command -v roamrun and roamrun version. The version alone cannot distinguish
 the fork.
 
-4. In the deploy-ios-roamrun checkout, run /usr/bin/python3 -IB tests/test_deploy.py and then
-/usr/bin/python3 -IB install.py without sudo. Confirm it selects RoamRun Handoff.app. Verify
+4. In the deploy-ios-roamrun checkout, run /usr/bin/python3 -IB tests/test_deploy.py and
+/usr/bin/python3 -IB tests/test_ota.py, then /usr/bin/python3 -IB install.py without sudo. Confirm it selects RoamRun Handoff.app. Verify
 deploy-ios --version, the ~/.local/bin/deploy-ios symlink to pkg/deploy.py and all skill links to
 pkg/skill under ~/.claude/skills, ~/.agents/skills and ${CODEX_HOME:-$HOME/.codex}/skills. Verify
 launchctl print "gui/$(id -u)/local.deploy-ios.retry" and deploy-ios queue. Leave pending jobs
@@ -88,11 +112,10 @@ after verifying the new app. Respect symlinks. Explain when to start a fresh cha
 router settings, tailnet DNS or HTTPS settings, enable Funnel, publish a build, install on a phone
 or queue a deployment during setup. Explain the following optional tests.
 
-For a requested private OTA setup, follow the README's Private OTA section. Verify Tailscale
-HTTPS and device access from each phone. Use the fork's optional empty install page on the
-chosen host before publishing. Report which Macs can export a Release Testing IPA and check
-the app's provisioning profile against each target. Keep the IPA private. Ask before publishing
-or changing signing assets. OTA needs a Safari confirmation and works without a live bridge.
+For a requested OTA setup use the standalone command ./ota in the deployment checkout on
+whichever Mac is building. Follow the Private OTA section of the README. Each Mac hosts its own
+page. Check the URL with ./ota status and check the intended phones' profile coverage separately.
+OTA needs Safari confirmation and works without a live bridge.
 
 For a requested live test, read CELLULAR_HANDOFF.md in the deploy-ios-roamrun checkout.
 This fork prepares the tunnel on the Mac's existing Wi-Fi. A second network is unnecessary.

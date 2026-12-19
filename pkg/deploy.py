@@ -18,7 +18,6 @@ import tempfile
 import time
 import uuid
 import zipfile
-from urllib.parse import urlparse
 
 
 def roamrun_paths(home):
@@ -36,7 +35,6 @@ RR_APP, RR = roamrun_paths(Path.home())
 TS = "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 XCODE = "/usr/bin/xcodebuild"
 XCRUN = "/usr/bin/xcrun"
-BUNDLE = "io.github.mh-mobile.roamrun"
 TTL = 24 * 3600
 MAX_TRIES = 30
 VERSION = "1.0.0"
@@ -278,8 +276,11 @@ def inspect(path):
             devices = {u.upper() for u in p.get("ProvisionedDevices", [])}
             check(devices, "App Store builds cannot be installed directly.")
             allowed = devices if allowed is None else allowed & devices
+    title = info.get("CFBundleDisplayName") or info.get("CFBundleName") or info["CFBundleIdentifier"]
     return {"bundle": info["CFBundleIdentifier"], "version": str(info["CFBundleVersion"]),
-            "team": profiles[0]["TeamIdentifier"][0], "allowed": allowed, "ota": distribution}
+            "team": profiles[0]["TeamIdentifier"][0], "allowed": allowed, "ota": distribution,
+            "title": str(title), "marketing": str(info.get("CFBundleShortVersionString", "")),
+            "expires": min(p["ExpirationDate"].replace(tzinfo=dt.timezone.utc).timestamp() for p in profiles)}
 
 
 def eligible(meta, device):
@@ -331,25 +332,6 @@ def deliver(d, path, meta, launch, wait, before_install):
     return "installed", "Installed and launched" if launch else "Installed"
 
 
-def port_config():
-    p = run(["/usr/bin/defaults", "read", BUNDLE, "otaPort"], accept=(0, 1))
-    port = int(p.stdout.strip()) if p.returncode == 0 else 41443
-    check(1024 <= port <= 65535 and port not in (443, 8443, 10000), "Unexpected OTA port in RoamRun.")
-    return port
-
-
-def tailnet():
-    env = dict(os.environ, TAILSCALE_BE_CLI="1")
-    state = json.loads(run([TS, "status", "--json"], env=env).stdout)
-    host = state.get("Self", {}).get("DNSName", "").rstrip(".")
-    check(state.get("BackendState") == "Running" and host.endswith(".ts.net") and
-          host in (state.get("CertDomains") or []), "Tailscale or HTTPS is unavailable.")
-    serve = json.loads(run([TS, "serve", "status", "--json"], env=env).stdout)
-    port = port_config()
-    check(not any((serve.get("AllowFunnel") or {}).values()), "Funnel is enabled. Check private access before publishing.")
-    return f"https://{host}:{port}/", serve
-
-
 def digest(path):
     h = hashlib.sha256()
     with path.open("rb") as file:
@@ -374,51 +356,15 @@ def verify_page(url, base, meta, size, request):
     return status == 200 and length == size
 
 
+def page_command(*args):
+    return [sys.executable, "-IB", str(Path(__file__).resolve().with_name("ota.py")), *args]
+
+
 def publish(ipa, supported):
-    url, serve = tailnet()
-    key = urlparse(url).netloc
-    handlers = (serve.get("Web") or {}).get(key, {}).get("Handlers", {})
-    proxy = handlers.get("/", {}).get("Proxy", "")
-    port = urlparse(url).port
-    if handlers or str(port) in (serve.get("TCP") or {}):
-        stored = run(["/usr/bin/defaults", "read", BUNDLE, "otaServing"], accept=(0, 1))
-        check(len(handlers) == 1 and re.fullmatch(r"http://127\.0\.0\.1:\d+/?", proxy)
-              and f'"{port} {proxy}"' in stored.stdout, "OTA port is already in use.")
-    run(["/usr/bin/open", "-gj", RR_APP])
-    result = run([RR, "ota", ipa], 300)
-    # RoamRun stores an IPA before the web listener appears. Check it separately.
-    check(url in result.stdout and "WARNING:" not in result.stdout,
-          "RoamRun stored the build but could not verify its private address.")
-    import http.client
-    import ssl
-    meta = inspect(ipa)
-    size = ipa.stat().st_size
-    local = Path.home() / "Library/Application Support/RoamRun/ota" / meta["bundle"]
-    sha = digest(ipa)
-    match = next((f for f in local.glob("*/app.ipa") if f.stat().st_size == size and digest(f) == sha), None)
-    check(match, "Could not verify the stored OTA build.")
-    base = "/" + meta["bundle"] + "/" + match.parent.name + "/"
-    u = urlparse(url)
-    def request(method, path):
-        conn = http.client.HTTPSConnection(u.hostname, u.port, timeout=4, context=ssl.create_default_context())
-        try:
-            conn.request(method, path, headers={"User-Agent": "deploy-ios/1.0"})
-            resp = conn.getresponse()
-            return resp.status, int(resp.getheader("Content-Length", "-1")), resp.read(1024 * 1024)
-        finally:
-            conn.close()
-    for _ in range(10):
-        try:
-            expected, config = tailnet()
-            check(url == expected, "Tailnet address changed during publication.")
-            if key in (config.get("Web") or {}) and verify_page(url, base, meta, size, request):
-                print("Private OTA page verified for", ", ".join(d["name"] for d in supported))
-                print("Open in Safari and tap Install", url)
-                return
-        except (OSError, http.client.HTTPException):
-            pass
-        time.sleep(4)
-    raise Problem("IPA stored. OTA page not confirmed. Check RoamRun and Tailscale Serve before retrying.")
+    # The same publisher as ./ota. Device selection is checked before starting it.
+    result = run(page_command(ipa), 300)
+    print("Private OTA page verified for", ", ".join(d["name"] for d in supported))
+    print(result.stdout.strip())
 
 
 def ota(args, tmp, project, source, archive, meta, devices):
@@ -553,6 +499,7 @@ def cli():
   groups | ungroup NAME    List groups or delete a group
   queue | retry            List jobs or try waiting devices now
   cancel JOB               Cancel queued delivery and remove its local copy
+  ota [PATH]               Host this Mac’s install page or publish an IPA, archive or project
   setup                    Open RoamRun to enroll another paired device
 
 Examples
@@ -681,9 +628,7 @@ def doctor():
     print(len(rows), "saved device(s)")
     for r in rows:
         print(r["name"], "·", r["state"], "·", "UDID known" if r.get("udid") else "needs first bridge")
-    url, cfg = tailnet()
-    print("Private HTTPS available. RoamRun OTA port", urlparse(url).port,
-          "configured" if urlparse(url).netloc in (cfg.get("Web") or {}) else "unused")
+    print(run(page_command("doctor")).stdout.strip())
     label = f"gui/{os.getuid()}/local.deploy-ios.retry"
     result = sp.run(["/bin/launchctl", "print", label], capture_output=True)
     print("Retry agent", "loaded" if result.returncode == 0 else "not loaded")
@@ -707,6 +652,8 @@ def doctor():
 
 
 def main(argv):
+    if argv[:1] == ["ota"]:
+        return sp.call(page_command(*argv[1:]))
     os.umask(0o077)
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     (ROOT / "queue").mkdir(mode=0o700, exist_ok=True)

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>iOS builds</title>
+<style>
+:root{color-scheme:light dark;--paper:#f4f6fa;--card:white;--ink:#131d31;--sub:#57657a;--line:#dce2ed;--blue:#2558ce;--soft:#ecf2ff;--green:#10774e}
+@media(prefers-color-scheme:dark){:root{--paper:#10141c;--card:#1b2230;--ink:#f7f8ff;--sub:#a7b3c8;--line:#303a50;--blue:#90b4ff;--soft:#24324a;--green:#63dba5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{width:min(100%,640px);margin:auto;padding:calc(30px + env(safe-area-inset-top)) 20px 36px}
+header,article,nav{display:flex;align-items:center;justify-content:space-between;gap:14px}
+nav{font-size:14px;color:var(--green);font-weight:600}
+nav span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin:0 7px 1px 0}
+a{text-decoration:none;color:var(--blue)}
+nav a{padding:10px 0 10px 10px}
+h1{font-size:34px;letter-spacing:-1.3px;line-height:1.15;margin:25px 0 8px}
+h2{font-size:18px;margin:0 0 4px;line-height:1.25;letter-spacing:-.3px}
+p,small{margin:0;color:var(--sub);font-size:14px}
+section{margin-top:24px}
+article,.empty{border:1px solid var(--line);border-radius:18px;padding:20px;background:var(--card);margin-bottom:12px}
+article div{min-width:0;overflow-wrap:anywhere}
+article a{background:#2356cd;color:white;border-radius:24px;padding:11px 20px;line-height:22px;font-weight:600}
+article a:active{opacity:.7}
+small{display:block;font-size:12px;margin-top:8px}
+.empty{text-align:center;padding:46px 24px}
+svg{color:var(--blue);background:var(--soft);border-radius:16px;padding:12px;margin-bottom:12px}
+footer{font-size:13px;color:var(--sub);text-align:center;margin-top:28px}
+@media(max-width:350px){article{align-items:stretch;flex-direction:column}article a{text-align:center}}
+</style>
+</head>
+<body>
+<main>
+<nav><span>Private · Tailscale</span><a href="/">Refresh</a></nav>
+<h1>iOS builds</h1>
+<p>Open in Safari on your iPhone or iPad.</p>
+<section>
+$builds
+</section>
+<footer>Keep Tailscale connected until the installation finishes.</footer>
+</main>
+</body>
+</html>

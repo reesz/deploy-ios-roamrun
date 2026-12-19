@@ -57,19 +57,16 @@ class RoamRunSelectionTest(unittest.TestCase):
             binary.chmod(0o600)
             self.assertEqual(dep.roamrun_paths(home), stock)
 
-    def test_setup_and_ota_use_selected_build(self):
+    def test_setup_uses_selected_build_and_ota_uses_checkout(self):
         with tempfile.TemporaryDirectory() as root, patch.object(dep, "ROOT", Path(root)), \
-                patch.object(dep, "RR_APP", "Selected.app"), patch.object(dep, "RR", "selected-cli"), \
-                patch.object(dep, "run") as run, redirect_stdout(io.StringIO()):
+                patch.object(dep, "RR_APP", "Selected.app"), patch.object(dep, "run") as run, \
+                redirect_stdout(io.StringIO()):
             self.assertEqual(dep.main(["setup"]), 0)
             run.assert_called_once_with(["/usr/bin/open", "Selected.app"])
             run.reset_mock()
-            run.side_effect = [None, dep.Problem("simulated OTA failure")]
-            with patch.object(dep, "tailnet", return_value=("https://test.invalid:41443", {})), \
-                    self.assertRaisesRegex(dep.Problem, "simulated OTA failure"):
-                dep.publish("test.ipa", [])
-            self.assertEqual(run.call_args_list[0].args[0], ["/usr/bin/open", "-gj", "Selected.app"])
-            self.assertEqual(run.call_args_list[1].args[0], ["selected-cli", "ota", "test.ipa"])
+            dep.publish("test.ipa", [])
+            run.assert_called_once_with(dep.page_command("test.ipa"), 300)
+            self.assertTrue(Path(run.call_args.args[0][-2]).is_file())
 
 
 class DeployTest(unittest.TestCase):
@@ -254,16 +251,5 @@ class DeployTest(unittest.TestCase):
         self.assertTrue(dep.verify_page(url,base,meta,5642,fake))
         self.assertFalse(dep.verify_page(url,base,meta,123,fake))
         with self.assertRaises(dep.Problem):dep.verify_page(url,base,dict(meta, version="7"),5642,fake)
-    def test_funnel_stops_publication(self):
-        def fake(command,*args,**kwargs):
-            if command[0]==dep.TS:
-                state=dict(BackendState="Running",Self={"DNSName":"builds.private.ts.net."},
-                           CertDomains=["builds.private.ts.net"])
-                cfg={"AllowFunnel":{"builds.private.ts.net:443":True}}
-                return sp.CompletedProcess(command,0,json.dumps(state if command[1]=="status" else cfg),"")
-            return sp.CompletedProcess(command,1,"","")
-        with patch.object(dep,"run",fake),self.assertRaises(dep.Problem):dep.tailnet()
-
-
 if __name__=="__main__":
     unittest.main()

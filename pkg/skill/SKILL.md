@@ -7,6 +7,14 @@ description: Use when building or deploying Xcode iOS projects to physical iPhon
 
 Use the installed `deploy-ios` command, normally at `~/.local/bin/deploy-ios`. It accepts a project directory, an Xcode project or workspace, a signed device app, an archive or an IPA.
 
+## Private OTA from the building Mac
+
+For an install page or a standalone OTA request, use `./ota` from the deployment checkout on the Mac doing the build, or `deploy-ios ota` with the updated global CLI. Each Mac hosts its own page. This route needs Tailscale HTTPS and distribution signing for publication. Skip RoamRun setup, device tunnels and SSH for this route.
+
+- Check `./ota doctor` and `./ota status`. Run `./ota` to start the private page when requested. Restarting shares the stored unexpired builds for that address again. Keep the URL private.
+- Check an exported IPA with `./ota ./App.ipa --dry-run`. For named device coverage use the paired inventory and `deploy-ios ./App.ipa --device "Phone" --ota-only --dry-run`.
+- Only if publication is requested and permitted, run `./ota ./App.ipa`, `./ota ./App.xcarchive` or `./ota ./App.xcworkspace --scheme App`. The command starts the page automatically. Report the printed Safari link and that installation still requires confirmation. `./ota stop` takes the page offline and keeps builds.
+
 ## Choose destinations
 
 - Run `deploy-ios devices` and `deploy-ios status`. Read `deploy-ios groups` if a group was requested. In a sandbox, use normal host access for CoreDevice, Xcode signing, the queue, or Tailscale. A sandbox error alone does not establish that the phone is offline.

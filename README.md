@@ -1,12 +1,27 @@
 # deploy-ios-roamrun
 
-Build an iOS app on a Mac and install it on one or more paired iPhones or iPads. `deploy-ios` uses Xcode for signing and the [RoamRun cellular handoff fork](#2-build-the-roamrun-fork-and-install-deploy-ios) for remote connections over Tailscale. It can queue a locked device, retry an offline device, or publish an eligible build for manual installation in Safari.
+Run one command on **whichever Mac builds the app**. The install page, local server and manifest generator are in this repository. Open the printed HTTPS link in Safari on each eligible iPhone and tap **Install**. Wi-Fi and cellular both work with Tailscale connected.
 
-**Start with direct delivery.** The first-install example below disables over-the-air (OTA) publication and retries. The default deployment command can publish a build to your tailnet if a device is unreachable. Review [private OTA](#private-ota) before using that default.
+## Quick start
+
+From a clone on a Mac with Xcode, Tailscale and [HTTPS certificates enabled](https://tailscale.com/docs/how-to/set-up-https-certificates), choose one command.
+
+```sh
+./ota                                  # Start or reuse this Mac's private page
+./ota /path/to/Client.ipa              # Publish an exported Release Testing IPA
+./ota /path/to/Client.xcarchive        # Export and publish an existing archive
+./ota /path/to/Client.xcworkspace --scheme Client   # Build, export and publish
+```
+
+Each publish command starts the page automatically. You can also pass an Xcode project or project directory. Keep the building Mac awake and connected while installing. Each Mac prints its own link. No separate server, SSH access, RoamRun, Python packages or global install is required. [Private OTA](#private-ota) covers signing, privacy, checks and shutdown.
+
+For direct Xcode installs, device groups and retries, follow [Set up another Mac](#set-up-another-mac). The optional global `deploy-ios` command tries direct delivery first and can publish an eligible app when a phone is unreachable. Use `--no-ota` for direct delivery only.
 
 **Phone disappeared when you switched Wi-Fi off?** Rejoin the Mac’s Wi-Fi and keep the iPhone unlocked. Open the [recovery and live handoff prompt](CELLULAR_HANDOFF.md) on the Mac running Xcode. You can prepare the tunnel on that same network.
 
 ## Set up another Mac
+
+For OTA alone, use the [quick start](#quick-start). The steps below add direct installation and retry support.
 
 **Using Codex or Claude Code?** Copy the [complete setup prompt](SETUP_PROMPT.md) into a new session on the other Mac. For a manual install, follow the steps below. The two public repositories contain source code. Create signing credentials, device pairings and RoamRun mappings on this Mac. Leave the old Mac’s Keychain, profiles, device records, queues and logs in place.
 
@@ -79,13 +94,14 @@ export PATH="$HOME/.local/bin:$PATH"
   set -eu
   cd "$HOME/Developer/deploy-ios-roamrun"
   /usr/bin/python3 -IB tests/test_deploy.py
+  /usr/bin/python3 -IB tests/test_ota.py
   /usr/bin/python3 -IB install.py
   deploy-ios --version
   command -v roamrun
 )
 ```
 
-The installer, retry worker, `deploy-ios setup` and OTA use the Handoff bundle when it contains an executable and helper. Existing stock installations can still use the Homebrew app and CLI. Check for **Selected app RoamRun Handoff.app** in the installer output and `deploy-ios doctor`.
+The installer, retry worker and `deploy-ios setup` use the Handoff bundle when it contains an executable and helper. Existing stock installations can still use the Homebrew app and CLI. Check for **Selected app RoamRun Handoff.app** in the installer output and `deploy-ios doctor`.
 
 | Installed item | Location |
 | --- | --- |
@@ -197,34 +213,38 @@ deploy-ios cancel JOB
 
 **Anyone who can reach the install page can download the IPA and its embedded signing data.** Selecting a device checks provisioning coverage. It does not restrict page access to that device. Review your tailnet access rules first. The CLI refuses publication when it detects Funnel.
 
-RoamRun serves recent builds through [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on HTTPS port `41443` by default. Keep the Mac awake and RoamRun open. For an ad hoc build, use a paid development team, register the intended devices and export **Release Testing** from Xcode Organizer. RoamRun also accepts Enterprise builds. A development-signed `.app` alone cannot be published by RoamRun. See [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) and the [upstream RoamRun OTA guide](https://github.com/mh-mobile/RoamRun/blob/main/docs/ota.md).
+### On each building Mac
 
-### One bookmark for Wi-Fi and cellular
+1. Install Xcode and sign in to [Tailscale](https://tailscale.com/download). Enable MagicDNS and [HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) on the Mac's tailnet. Use a nonidentifying host name because certificate names can appear in public transparency logs. If a phone is on another tailnet, give it access to this Mac and TCP port `41444` through [Tailscale sharing](https://tailscale.com/docs/features/sharing).
+2. Run `./ota`. It checks this Mac's HTTPS name, starts a read-only loopback server and a private [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) session, then verifies TLS and prints the URL. Open it in Safari on the phones. An empty library says **No builds yet**. Bookmark this Mac's address. Repeat on the other Mac for its own bookmark. You can skip this test and publish directly.
+3. For each app use a paid development team, register the intended devices and set up distribution signing on the building Mac. Include the devices in [the Ad Hoc profiles](https://developer.apple.com/help/account/provisioning-profiles/create-an-ad-hoc-provisioning-profile) for the app and its extensions. If Xcode reports **No profiles**, open **Window → Organizer → Archives → Distribute App → Release Testing** with automatic signing, or supply `--export-options PATH` for manual distribution signing. A development-signed archive may be re-exported. A development IPA, simulator app or App Store build cannot be installed this way.
 
-Choose a Mac to host the install page. In the updated fork, enable **Settings → Network → Keep the Tailscale install page available when empty**. Copy the full HTTPS address below the switch. In Safari on each phone, verify **No builds yet** before the first publication. Test the same bookmark over cellular with Tailscale on. No Xcode tunnel or firewall filter is needed for an OTA install.
-
-When the phones use different tailnets, each phone needs access to the hosting Mac and its HTTPS port. [Tailscale sharing](https://tailscale.com/docs/features/sharing) is directional. Verify access from each phone. Publishing on a second Mac creates a separate page. To use one bookmark, publish both Macs’ signed IPAs on the selected host.
-
-For each app, check that the distribution profile includes the intended phones and the signing Mac has its distribution identity. An Xcode archive with a development profile can still be exported. If export reports **No profiles**, create or refresh the app’s Ad Hoc profile with your team in Xcode Organizer. Renew expired certificates and profiles as needed.
-
-Choose one of these workflows when you intend to publish.
+### Publish and verify
 
 ```sh
-# Publish an exported IPA for manual installation.
-deploy-ios ./Client-AdHoc.ipa --device "Test Phone" --ota-only
-
-# Check every saved target first. Only the second command publishes.
-deploy-ios ./Client-AdHoc.ipa --all --ota-only --dry-run
-deploy-ios ./Client-AdHoc.ipa --all --ota-only
-
-# Try direct installation first, with a matching IPA available as fallback.
-deploy-ios ./Build/Client.app --device "Test Phone" --ota-ipa ./Client-AdHoc.ipa
-
-# Archive and export a project, allowing Xcode to update signing assets with Apple.
-deploy-ios --scheme Client --device "Test Phone" --ota-only --provision
+./ota doctor                            # Check Tailscale without starting the page
+./ota ./Client.ipa --dry-run           # Local profile and device count only
+./ota ./Client.ipa                     # Publish and check the page, manifest and IPA size
+./ota status                           # Show this Mac's live address
+./ota stop                             # Stop only this page and keep its builds
 ```
 
-For manual signing use `--export-options PATH` with a local distribution export plist. A fallback IPA must match the team, bundle ID and build number. Open the reported URL in Safari, tap **Install**, then check the app on the device. Page verification confirms publication only. The empty-page preference defaults to off. Disable it and move stored builds out of the OTA folder to take the page down.
+Use a trusted Release Testing or Enterprise IPA. The CLI inspects embedded profiles and rejects expired or ineligible builds. It does not authenticate the signing chain or confirm installation on a phone. An archive or project dry run checks inputs without exporting. Projects default to Release. Use `--provision` only when you intend to let Xcode update signing with Apple. The IPA, signing data and device IDs stay out of Git. The install page lists available builds newest first and generates the HTTPS manifest from each IPA. Tap **Install** and confirm on each phone.
+
+The server continues in the background after the command exits. Run the same command again after a restart. The worker serves only the page and stored builds for this Mac's HTTPS name. If the Tailscale name changes, stop the worker and publish again. The repository page uses port `41444` independently of the RoamRun app's optional page on `41443`. It never resets Serve or takes over an occupied port. Stop the worker before moving the checkout.
+
+### With the optional global CLI
+
+`deploy-ios ota` accepts the same arguments as `./ota`. The following device-aware examples also use the repository page. They require the RoamRun inventory for checking individual phones.
+
+```sh
+deploy-ios ota ./Client.ipa
+deploy-ios ./Client.ipa --all --ota-only --dry-run
+deploy-ios ./Client.ipa --all --ota-only
+deploy-ios ./Build/Client.app --device "Test Phone" --ota-ipa ./Client.ipa
+```
+
+A fallback IPA must match the team, bundle ID and build number. The direct delivery command reports which selected phones are covered and exits 2 when Safari confirmation is pending. The standalone command exits 0 after verifying publication.
 
 ## Update or troubleshoot
 
@@ -234,10 +254,11 @@ Review incoming changes before updating either checkout. For the CLI, run the fo
 cd "$HOME/Developer/deploy-ios-roamrun" &&
   git pull --ff-only &&
   /usr/bin/python3 -IB tests/test_deploy.py &&
+  /usr/bin/python3 -IB tests/test_ota.py &&
   deploy-ios doctor
 ```
 
-CLI and worker changes take effect on their next run. Open a new chat for updated skills. Rerun `/usr/bin/python3 -IB install.py` from the deployment checkout if the installer or LaunchAgent configuration changes.
+Run `./ota stop` and then `./ota` to reload a running page after an update. CLI and retry worker changes take effect on their next run. Open a new chat for updated skills. Rerun `/usr/bin/python3 -IB install.py` from the deployment checkout if the installer or LaunchAgent configuration changes.
 
 **Update the fork separately.** Finish installs and stop handoff before quitting RoamRun. From the RoamRun checkout, check that `git branch --show-current` is `feature/cellular-handoff`, then run `git pull --ff-only`, `/usr/bin/python3 -IB scripts/test-handoff.py` and `make app SIGN_ID=-`. Check the signature and helper as in step 2. Move the old Handoff app to a backup location and copy the new bundle to the same path. Leave the CLI link in place. Reopen with `deploy-ios setup`, verify the switch and run `deploy-ios doctor`. Upstream releases and Homebrew upgrades do not update this build.
 
@@ -247,4 +268,4 @@ CLI and worker changes take effect on their next run. Open a new chat for update
 - **Signing fails** — Check the selected team, enabled capabilities and profiles for each app and extension on this Mac.
 - **Retry agent** — Pause with `launchctl bootout gui/$(id -u)/local.deploy-ios.retry`. Resume with `launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/local.deploy-ios.retry.plist"`.
 - **Local state** — The queue, groups, DerivedData and retry logs live under `~/Library/Application Support/DeployIOS`. RoamRun keeps its own data under `~/Library/Application Support/RoamRun`. Keep both directories outside version control.
-- **Remove OTA builds** — Quit RoamRun, move its `ota` folder out of its Application Support directory, reopen the app and check Tailscale Serve status.
+- **Remove OTA builds** — Run `./ota stop`, then move the unwanted build folders out of `~/Library/Application Support/DeployIOS/page/builds`. Run `./ota` to serve the remaining builds. Expired builds are hidden automatically.

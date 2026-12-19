@@ -1,0 +1,5 @@
+#!/bin/sh
+# Use Xcode's Python on macOS, regardless of the developer's active virtualenv.
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec /usr/bin/python3 -IB "$here/pkg/ota.py" "$@"
