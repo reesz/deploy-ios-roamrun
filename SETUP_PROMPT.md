@@ -39,8 +39,8 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and includes the app preflight and diagnostics commit
-c1798fc3564dc7ebe511f2bbd8df4b2fe9d7c9ae.
+feature/cellular-handoff and includes the macOS 27 Bonjour and relay traffic update
+6c0728e3dd6d1e1375912c1a9793fc72ecc91412.
 Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 
@@ -73,7 +73,10 @@ the correct Tailscale peer in Add Device, use a unique name and start its bridge
 ambiguous mappings. Check deploy-ios devices, deploy-ios status, deploy-ios doctor and roamrun
 doctor for each saved name. Verify the iPhone’s detail page has the Cellular handoff switch.
 With the bridge local and the global cellular setting enabled, verify Check connection is
-available. It checks the path from the running app without requesting administrator access.
+available. With USB unplugged and the phone awake on the same Wi-Fi, run that read-only
+check from the app. It requires no admin approval. On macOS 27, zero visible IPv4 neighbors
+can be normal. Wait for the Bonjour and Xcode checks to finish. Report the final result.
+Leave Wi-Fi on even after Connection check passed.
 Report optional OTA prerequisites separately from direct readiness.
 
 Check roamrun init --print for the fork's same-Wi-Fi guidance. Compare any existing roamrun

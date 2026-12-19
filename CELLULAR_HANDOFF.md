@@ -24,13 +24,13 @@ active bridges, handoffs or deployments.
 
 In the fork checkout (normally ~/Developer/RoamRun), verify the remote and branch.
 Review incoming changes and fast-forward a clean checkout with git pull --ff-only if needed.
-Verify that this build includes the in-app check, route polling and IPv4 pairing support.
+Verify that this build includes the macOS 27 Bonjour check and relay traffic reporting.
 Stop if the following command fails.
-git merge-base --is-ancestor c1798fc3564dc7ebe511f2bbd8df4b2fe9d7c9ae HEAD
+git merge-base --is-ancestor 6c0728e3dd6d1e1375912c1a9793fc72ecc91412 HEAD
 
 Preserve local changes. Read docs/cellular-handoff.md.
 Compare Resources/deploy-ios-bridge to the installed app's Contents/Resources/deploy-ios-bridge.
-An older helper can reject a valid IPv4 pairing when there is no link-local IPv6 socket.
+An older helper can stop at zero IPv4 neighbors even when the Terminal check succeeds.
 
 If the helper is outdated or the app lacks Check connection, run /usr/bin/python3 -IB scripts/test-handoff.py and
 make app SIGN_ID=- from the updated fork. Verify codesign --verify --deep --strict RoamRun.app
@@ -56,12 +56,15 @@ or disabled, identify the exact cause before proceeding.
 Run this preflight as the logged-in user, replacing <name> with the saved device name.
 /usr/bin/python3 -IB "$HOME/Applications/RoamRun Handoff.app/Contents/Resources/deploy-ios-bridge" check "<name>" --bonjour
 
-It checks the pairing path without loading any rules. IPv4 is supported when the saved
-Bonjour name, a unique LAN neighbor, Tailscale, the live pairing socket and Xcode agree.
+It checks the pairing path without loading any rules. The app can use a different check
+than Terminal on macOS 27, even with Local Network access granted.
 Open the phone's Activity log. Use Check connection in the running app and wait for its
 result. This read-only check runs in the app environment. Direct path discovery polls for
 up to 15 seconds after waking the peer. Keep Wi-Fi on even after Connection check passed.
-If the shell and app disagree, stop before activation. Report only the Cellular handoff
+If the app sees zero IPv4 neighbors, wait for the targeted Bonjour check. Look for
+"Verified the selected phone through Bonjour and Xcode" and then "Connection check passed".
+A first sample with "no match" is not a failure. The two paths may see different counts.
+If either final check fails, stop before activation. Report only the Cellular handoff
 lines with the endpoint category, neighbor counts, match result and error type. Avoid raw logs,
 addresses and identifiers. Diagnose the specific failed check. Do not bypass it.
 If the current endpoint is missing, a shell check with --recent-route may still use the
@@ -79,6 +82,9 @@ live tunnel and a fresh Xcode check. A connected VPN, On this Wi-Fi, Ready for X
 ready=true alone is insufficient for this test. If you cannot see the panel, ask me to
 confirm its exact state. Only then tell me to turn Wi-Fi off on the iPhone. Keep Tailscale
 and cellular data on. Wait for my confirmation.
+
+If authorization fails, keep Wi-Fi on, verify rollback and report the exact numeric code
+from the live switch. Do not change entitlements or disable privacy controls.
 
 6. Verify Cellular active, Local filter Released, Tunnel Live and the Keepalive timer.
 Confirm filter removal with this read-only command as the logged-in user.
