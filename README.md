@@ -146,7 +146,7 @@ app="$HOME/Applications/RoamRun Handoff.app"
 /usr/bin/python3 -IB "$app/Contents/Resources/deploy-ios-bridge" check "Test Phone" --bonjour
 ```
 
-The IPv4 check verifies the phone’s Bonjour address, LAN interface, Tailscale peer, active Apple pairing connection and Xcode identity. Keep Wi-Fi on until the handoff panel confirms **Ready to switch**.
+The IPv4 check verifies the phone’s Bonjour address, LAN interface, Tailscale peer, active Apple pairing connection and Xcode identity. Use **Check connection** on the phone’s RoamRun page to repeat the preflight from the app without an administrator prompt. It polls for a direct path for up to 15 seconds after waking the peer. If Terminal and the app disagree, check the **Cellular handoff** entries in **Activity log**. Keep Wi-Fi on until the live handoff panel confirms **Ready to switch**.
 
 A new bridge still needs Wi-Fi. If the session drops or the phone sleeps, rejoin Wi-Fi and reconnect. If the phone is already on **another Wi-Fi** with internet access, the ordinary bridge can start there. Wait for **Ready for Xcode** before switching to cellular. See `docs/cellular-handoff.md` in the RoamRun checkout for diagnostics.
 

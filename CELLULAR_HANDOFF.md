@@ -24,14 +24,15 @@ active bridges, handoffs or deployments.
 
 In the fork checkout (normally ~/Developer/RoamRun), verify the remote and branch.
 Review incoming changes and fast-forward a clean checkout with git pull --ff-only if needed.
-Verify the IPv4 pairing fix with the following command and stop if it fails.
-git merge-base --is-ancestor 2cb00e05ed58c3fec72b1f152be319a51a4f58f6 HEAD
+Verify that this build includes the in-app check, route polling and IPv4 pairing support.
+Stop if the following command fails.
+git merge-base --is-ancestor c1798fc3564dc7ebe511f2bbd8df4b2fe9d7c9ae HEAD
 
 Preserve local changes. Read docs/cellular-handoff.md.
 Compare Resources/deploy-ios-bridge to the installed app's Contents/Resources/deploy-ios-bridge.
 An older helper can reject a valid IPv4 pairing when there is no link-local IPv6 socket.
 
-If the installed helper is outdated, run /usr/bin/python3 -IB scripts/test-handoff.py and
+If the helper is outdated or the app lacks Check connection, run /usr/bin/python3 -IB scripts/test-handoff.py and
 make app SIGN_ID=- from the updated fork. Verify codesign --verify --deep --strict RoamRun.app
 and cmp Resources/deploy-ios-bridge RoamRun.app/Contents/Resources/deploy-ios-bridge.
 When idle, quit the old app, back it up and use ditto to install the full verified bundle at
@@ -57,7 +58,14 @@ Run this preflight as the logged-in user, replacing <name> with the saved device
 
 It checks the pairing path without loading any rules. IPv4 is supported when the saved
 Bonjour name, a unique LAN neighbor, Tailscale, the live pairing socket and Xcode agree.
-If the check fails, keep Wi-Fi on and diagnose the specific failed check. Do not bypass it.
+Open the phone's Activity log. Use Check connection in the running app and wait for its
+result. This read-only check runs in the app environment. Direct path discovery polls for
+up to 15 seconds after waking the peer. Keep Wi-Fi on even after Connection check passed.
+If the shell and app disagree, stop before activation. Report only the Cellular handoff
+lines with the endpoint category, neighbor counts, match result and error type. Avoid raw logs,
+addresses and identifiers. Diagnose the specific failed check. Do not bypass it.
+If the current endpoint is missing, a shell check with --recent-route may still use the
+normal path on a later run. A pass alone does not prove that recent-route lookup worked.
 If the app offers Check recent route and retry, use it only on the same trusted Wi-Fi after
 the corresponding read-only check with --recent-route succeeds and I approve activation.
 

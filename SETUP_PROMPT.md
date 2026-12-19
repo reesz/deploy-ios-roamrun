@@ -39,8 +39,8 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and includes the IPv4 handoff verification commit
-2cb00e05ed58c3fec72b1f152be319a51a4f58f6.
+feature/cellular-handoff and includes the app preflight and diagnostics commit
+c1798fc3564dc7ebe511f2bbd8df4b2fe9d7c9ae.
 Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 
@@ -71,8 +71,10 @@ and each intended device to the same tailnet. Guide me through Xcode account set
 needed, Trust, Developer Mode and local network access. For each device, match the paired device to
 the correct Tailscale peer in Add Device, use a unique name and start its bridge. Do not guess
 ambiguous mappings. Check deploy-ios devices, deploy-ios status, deploy-ios doctor and roamrun
-doctor for each saved name. Verify the iPhone's detail page has the Cellular handoff switch. Report
-optional OTA prerequisites separately from direct readiness.
+doctor for each saved name. Verify the iPhone’s detail page has the Cellular handoff switch.
+With the bridge local and the global cellular setting enabled, verify Check connection is
+available. It checks the path from the running app without requesting administrator access.
+Report optional OTA prerequisites separately from direct readiness.
 
 Check roamrun init --print for the fork's same-Wi-Fi guidance. Compare any existing roamrun
 skills with that output. If an older managed copy tells me to change networks, preserve edits
@@ -91,7 +93,8 @@ Tell me to unplug USB ONLY and confirm wireless Xcode access before trying hando
 Explain the temporary pairing and Bonjour filter (up to ten minutes) and mobile data use
 (keepalive up to one hour). Confirm my approval and let me handle the Mac admin prompt.
 Enable Settings → Network → Keep debugging on cellular and start the bridge. At On this Wi-Fi,
-switch on Cellular handoff for one iPhone. Keep Wi-Fi on until the handoff panel says Ready
+use Check connection first. If it fails, inspect the Cellular handoff entries in the selected
+phone’s Activity log. After a successful check, switch on Cellular handoff for one iPhone. Keep Wi-Fi on until the handoff panel says Ready
 to switch. Verify the panel or ask me to confirm it. A VPN connection or ready=true alone
 is insufficient. Only then ask me to turn off Wi-Fi on the phone. Verify Cellular active,
 Local filter Released, Tunnel Live and repeated Xcode checks for at least two minutes after
