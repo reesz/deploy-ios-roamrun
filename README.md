@@ -199,11 +199,23 @@ deploy-ios cancel JOB
 
 RoamRun serves recent builds through [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on HTTPS port `41443` by default. Keep the Mac awake and RoamRun open. For an ad hoc build, use a paid development team, register the intended devices and export **Release Testing** from Xcode Organizer. RoamRun also accepts Enterprise builds. A development-signed `.app` alone cannot be published by RoamRun. See [Apple’s distribution guide](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) and the [upstream RoamRun OTA guide](https://github.com/mh-mobile/RoamRun/blob/main/docs/ota.md).
 
+### One bookmark for Wi-Fi and cellular
+
+Choose a Mac to host the install page. In the updated fork, enable **Settings → Network → Keep the Tailscale install page available when empty**. Copy the full HTTPS address below the switch. In Safari on each phone, verify **No builds yet** before the first publication. Test the same bookmark over cellular with Tailscale on. No Xcode tunnel or firewall filter is needed for an OTA install.
+
+When the phones use different tailnets, each phone needs access to the hosting Mac and its HTTPS port. [Tailscale sharing](https://tailscale.com/docs/features/sharing) is directional. Verify access from each phone. Publishing on a second Mac creates a separate page. To use one bookmark, publish both Macs’ signed IPAs on the selected host.
+
+For each app, check that the distribution profile includes the intended phones and the signing Mac has its distribution identity. An Xcode archive with a development profile can still be exported. If export reports **No profiles**, create or refresh the app’s Ad Hoc profile with your team in Xcode Organizer. Renew expired certificates and profiles as needed.
+
 Choose one of these workflows when you intend to publish.
 
 ```sh
 # Publish an exported IPA for manual installation.
 deploy-ios ./Client-AdHoc.ipa --device "Test Phone" --ota-only
+
+# Check every saved target first. Only the second command publishes.
+deploy-ios ./Client-AdHoc.ipa --all --ota-only --dry-run
+deploy-ios ./Client-AdHoc.ipa --all --ota-only
 
 # Try direct installation first, with a matching IPA available as fallback.
 deploy-ios ./Build/Client.app --device "Test Phone" --ota-ipa ./Client-AdHoc.ipa
@@ -212,7 +224,7 @@ deploy-ios ./Build/Client.app --device "Test Phone" --ota-ipa ./Client-AdHoc.ipa
 deploy-ios --scheme Client --device "Test Phone" --ota-only --provision
 ```
 
-For manual signing use `--export-options PATH` with a local distribution export plist. A fallback IPA must match the team, bundle ID and build number. Open the reported URL in Safari, tap **Install**, then check the app on the device. Page verification confirms publication only.
+For manual signing use `--export-options PATH` with a local distribution export plist. A fallback IPA must match the team, bundle ID and build number. Open the reported URL in Safari, tap **Install**, then check the app on the device. Page verification confirms publication only. The empty-page preference defaults to off. Disable it and move stored builds out of the OTA folder to take the page down.
 
 ## Update or troubleshoot
 

@@ -39,8 +39,8 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and includes the macOS 27 Bonjour and live progress update
-d6494e9d6df215d24434c867a19a285160781d67.
+feature/cellular-handoff and includes the macOS 27 handoff fixes and optional empty install page
+0660c6b47ae2015a06a2e38fea51d6c96fac290f.
 Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 
@@ -87,6 +87,12 @@ after verifying the new app. Respect symlinks. Explain when to start a fresh cha
 6. Stop after setup and read-only checks unless I request a live test. Do not change firewall rules,
 router settings, tailnet DNS or HTTPS settings, enable Funnel, publish a build, install on a phone
 or queue a deployment during setup. Explain the following optional tests.
+
+For a requested private OTA setup, follow the README's Private OTA section. Verify Tailscale
+HTTPS and device access from each phone. Use the fork's optional empty install page on the
+chosen host before publishing. Report which Macs can export a Release Testing IPA and check
+the app's provisioning profile against each target. Keep the IPA private. Ask before publishing
+or changing signing assets. OTA needs a Safari confirmation and works without a live bridge.
 
 For a requested live test, read CELLULAR_HANDOFF.md in the deploy-ios-roamrun checkout.
 This fork prepares the tunnel on the Mac's existing Wi-Fi. A second network is unnecessary.
