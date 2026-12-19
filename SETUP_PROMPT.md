@@ -39,8 +39,8 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and includes the macOS 27 Bonjour and relay traffic update
-6c0728e3dd6d1e1375912c1a9793fc72ecc91412.
+feature/cellular-handoff and includes the macOS 27 Bonjour and live progress update
+d6494e9d6df215d24434c867a19a285160781d67.
 Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 

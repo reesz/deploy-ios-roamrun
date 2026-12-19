@@ -24,15 +24,15 @@ active bridges, handoffs or deployments.
 
 In the fork checkout (normally ~/Developer/RoamRun), verify the remote and branch.
 Review incoming changes and fast-forward a clean checkout with git pull --ff-only if needed.
-Verify that this build includes the macOS 27 Bonjour check and relay traffic reporting.
+Verify that this build includes the macOS 27 Bonjour check and independent progress readers.
 Stop if the following command fails.
-git merge-base --is-ancestor 6c0728e3dd6d1e1375912c1a9793fc72ecc91412 HEAD
+git merge-base --is-ancestor d6494e9d6df215d24434c867a19a285160781d67 HEAD
 
 Preserve local changes. Read docs/cellular-handoff.md.
 Compare Resources/deploy-ios-bridge to the installed app's Contents/Resources/deploy-ios-bridge.
 An older helper can stop at zero IPv4 neighbors even when the Terminal check succeeds.
 
-If the helper is outdated or the app lacks Check connection, run /usr/bin/python3 -IB scripts/test-handoff.py and
+If the helper is outdated or the running build cannot be verified, run /usr/bin/python3 -IB scripts/test-handoff.py and
 make app SIGN_ID=- from the updated fork. Verify codesign --verify --deep --strict RoamRun.app
 and cmp Resources/deploy-ios-bridge RoamRun.app/Contents/Resources/deploy-ios-bridge.
 When idle, quit the old app, back it up and use ditto to install the full verified bundle at
@@ -76,6 +76,10 @@ the corresponding read-only check with --recent-route succeeds and I approve act
 the ten-minute rollback limit and up to an hour of mobile data and battery use for keepalive.
 Confirm my approval before activation. With no pending deployments, use Cellular handoff
 on the selected iPhone's detail page. Let me handle the macOS administrator prompt.
+Watch for Preparing tunnel and the phase changes in Activity log. If Waiting for approval
+persists after I approve, check the bundled helper status from step 6 with Wi-Fi still on.
+If the filter is active but the panel stays frozen, choose Stop Handoff, verify rollback and
+report the last Cellular handoff phase. Do not start a second filter.
 
 5. Keep Wi-Fi on until the Cellular handoff panel actually shows Ready to switch with a
 live tunnel and a fresh Xcode check. A connected VPN, On this Wi-Fi, Ready for Xcode or
