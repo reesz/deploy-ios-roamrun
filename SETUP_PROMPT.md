@@ -39,8 +39,8 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and includes the same-Wi-Fi guidance commit
-74a31f8a164f07b29698f6a478574c3da79ad787.
+feature/cellular-handoff and includes the IPv4 handoff verification commit
+2cb00e05ed58c3fec72b1f152be319a51a4f58f6.
 Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 
@@ -52,7 +52,8 @@ present. Both builds share settings and a bundle ID.
 
 Install the verified app with ditto to "$HOME/Applications/RoamRun Handoff.app". Create parent
 directories as needed. Reuse an identical installation. Back up an older matching fork before
-replacing it and avoid merging bundles. Verify the installed signature and helper. Link
+replacing it and avoid merging bundles. Verify the installed signature. Compare the installed
+Contents/Resources/deploy-ios-bridge byte-for-byte with the updated fork's Resources/deploy-ios-bridge. Link
 "$HOME/.local/bin/roamrun" to "$HOME/Applications/RoamRun Handoff.app/Contents/MacOS/RoamRun".
 Preserve unrelated destinations and resolve any conflicts with me. Put ~/.local/bin first on PATH in
 my shell once. Check command -v roamrun and roamrun version. The version alone cannot distinguish

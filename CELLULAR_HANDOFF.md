@@ -16,18 +16,33 @@ Stay on the Mac's existing Wi-Fi. We do not need a second Wi-Fi network or hotsp
 If I already turned off Wi-Fi and the phone disappeared, start by having me rejoin that same
 network, unlock the phone and keep its screen awake. Give me one device action at a time.
 
-1. Check the running application and CLI paths. Use ~/Applications/RoamRun Handoff.app
+1. Use only the requested iPhone. Never substitute a different phone that passes preflight.
+Check the running application and CLI paths. Use ~/Applications/RoamRun Handoff.app
 and the feature/cellular-handoff fork. The upstream app has the same version and bundle ID.
-Check the installed Contents/Resources/deploy-ios-bridge helper and read the fork's
-docs/cellular-handoff.md. If an old agent skill suggests changing networks, verify the fork's
-actual UI and behavior. Do not replace the fork with the upstream cask.
+If there is a healthy cellular session, preserve it and report its status. Avoid interrupting
+active bridges, handoffs or deployments.
+
+In the fork checkout (normally ~/Developer/RoamRun), verify the remote and branch.
+Review incoming changes and fast-forward a clean checkout with git pull --ff-only if needed.
+Verify the IPv4 pairing fix with the following command and stop if it fails.
+git merge-base --is-ancestor 2cb00e05ed58c3fec72b1f152be319a51a4f58f6 HEAD
+
+Preserve local changes. Read docs/cellular-handoff.md.
+Compare Resources/deploy-ios-bridge to the installed app's Contents/Resources/deploy-ios-bridge.
+An older helper can reject a valid IPv4 pairing when there is no link-local IPv6 socket.
+
+If the installed helper is outdated, run /usr/bin/python3 -IB scripts/test-handoff.py and
+make app SIGN_ID=- from the updated fork. Verify codesign --verify --deep --strict RoamRun.app
+and cmp Resources/deploy-ios-bridge RoamRun.app/Contents/Resources/deploy-ios-bridge.
+When idle, quit the old app, back it up and use ditto to install the full verified bundle at
+the same path. Preserve settings, profiles and symlinks. Verify the installed signature and
+helper again. Open the correct app and confirm its running path. Do not edit the signed app
+in place, reinstall the stock cask or use a standalone helper from PATH.
 
 2. Identify the intended iPhone. Check Tailscale on both devices, this Mac's Xcode pairing,
 the saved iPhone-to-peer mapping, Developer Mode, Local Network permission and deployment queue.
 Use deploy-ios devices, deploy-ios status, deploy-ios queue, roamrun status "<name>" --json and
-roamrun doctor "<name>" with the saved name. Keep identifiers private. Check the current
-handoff state before restarting anything. If a cellular session is healthy, preserve it
-and report its status instead of restarting the test.
+roamrun doctor "<name>" with the saved name. Keep identifiers private.
 If a prior attempt is stuck, help me stop it and confirm rollback before retrying.
 Avoid changes to other devices, pairings, pending jobs, the router or tailnet. Do not deploy.
 
@@ -36,6 +51,15 @@ phone remains reachable wirelessly. If it disappears now, keep Wi-Fi on and diag
 discovery and pairing. Enable Settings → Network → Keep debugging on cellular in RoamRun.
 Start the selected phone's bridge if needed. Wait for On this Wi-Fi. If the switch is missing
 or disabled, identify the exact cause before proceeding.
+
+Run this preflight as the logged-in user, replacing <name> with the saved device name.
+/usr/bin/python3 -IB "$HOME/Applications/RoamRun Handoff.app/Contents/Resources/deploy-ios-bridge" check "<name>" --bonjour
+
+It checks the pairing path without loading any rules. IPv4 is supported when the saved
+Bonjour name, a unique LAN neighbor, Tailscale, the live pairing socket and Xcode agree.
+If the check fails, keep Wi-Fi on and diagnose the specific failed check. Do not bypass it.
+If the app offers Check recent route and retry, use it only on the same trusted Wi-Fi after
+the corresponding read-only check with --recent-route succeeds and I approve activation.
 
 4. Explain the temporary Mac filter for this phone's direct pairing and Bonjour traffic,
 the ten-minute rollback limit and up to an hour of mobile data and battery use for keepalive.

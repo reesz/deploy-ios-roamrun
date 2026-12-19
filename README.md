@@ -139,6 +139,15 @@ Keep the Mac awake, logged in and connected to Tailscale. This fork lets one iPh
 
 If the phone disappears, rejoin the Mac’s Wi-Fi, stop any interrupted handoff and verify rollback. If it disappears when you unplug USB while Wi-Fi is still on, check Xcode pairing, Local Network permission and the saved Tailscale peer before trying again. The [guided test](CELLULAR_HANDOFF.md) covers both cases.
 
+**IPv4 pairing is supported.** If the older helper reports “Could not match the Tailscale peer to a live local pairing socket” even though Xcode sees the phone over IPv4, [update the fork and rebuild the app](#update-or-troubleshoot). The helper is bundled in the signed app. Pulling source alone leaves the old check installed. With the phone on the Mac’s Wi-Fi and the bridge started, check the selected profile without loading rules.
+
+```sh
+app="$HOME/Applications/RoamRun Handoff.app"
+/usr/bin/python3 -IB "$app/Contents/Resources/deploy-ios-bridge" check "Test Phone" --bonjour
+```
+
+The IPv4 check verifies the phone’s Bonjour address, LAN interface, Tailscale peer, active Apple pairing connection and Xcode identity. Keep Wi-Fi on until the handoff panel confirms **Ready to switch**.
+
 A new bridge still needs Wi-Fi. If the session drops or the phone sleeps, rejoin Wi-Fi and reconnect. If the phone is already on **another Wi-Fi** with internet access, the ordinary bridge can start there. Wait for **Ready for Xcode** before switching to cellular. See `docs/cellular-handoff.md` in the RoamRun checkout for diagnostics.
 
 ## Projects, devices and groups
