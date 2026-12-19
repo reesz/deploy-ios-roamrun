@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy iOS"
+  short_description: "Deploy Xcode builds to paired iPhones and iPads"
+  default_prompt: "Use $deploy-ios to check the selected devices and deploy this Xcode project."
