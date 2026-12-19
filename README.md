@@ -4,6 +4,8 @@ Build an iOS app on a Mac and install it on one or more paired iPhones or iPads.
 
 **Start with direct delivery.** The first-install example below disables over-the-air (OTA) publication and retries. The default deployment command can publish a build to your tailnet if a device is unreachable. Review [private OTA](#private-ota) before using that default.
 
+**Phone disappeared when you switched Wi-Fi off?** Rejoin the Mac’s Wi-Fi and keep the iPhone unlocked. Open the [recovery and live handoff prompt](CELLULAR_HANDOFF.md) on the Mac running Xcode. You can prepare the tunnel on that same network.
+
 ## Set up another Mac
 
 **Using Codex or Claude Code?** Copy the [complete setup prompt](SETUP_PROMPT.md) into a new session on the other Mac. For a manual install, follow the steps below. The two public repositories contain source code. Create signing credentials, device pairings and RoamRun mappings on this Mac. Leave the old Mac’s Keychain, profiles, device records, queues and logs in place.
@@ -125,13 +127,17 @@ The first command selects a destination and project. The second compiles and che
 
 ### 5. Move from home Wi-Fi to cellular
 
+For a guided test, copy the [cellular handoff prompt](CELLULAR_HANDOFF.md) into Codex or Claude Code. The setup prompt leaves live handoff off until you request it.
+
 Keep the Mac awake, logged in and connected to Tailscale. This fork lets one iPhone at a time prepare a bridge on the Mac’s Wi-Fi. You can still deploy to multiple devices. No second Wi-Fi network or router changes are needed for handoff.
 
-1. Unplug USB. Leave the phone unlocked, with Wi-Fi and Tailscale on. Finish any pending `deploy-ios` jobs. Enable **RoamRun → Settings → Network → Keep debugging on cellular**.
+1. Unplug **USB only**. Leave the phone unlocked, with Wi-Fi and Tailscale on. Verify Xcode still sees it wirelessly. Finish any pending `deploy-ios` jobs. Enable **RoamRun → Settings → Network → Keep debugging on cellular**.
 2. Select the phone in RoamRun. At **On this Wi-Fi**, turn on **Cellular handoff**. Approve the macOS administrator prompt locally. For up to ten minutes the Mac filters direct pairing and incoming Bonjour for this phone, which can temporarily affect local discovery.
-3. **Wait for Ready to switch.** This means the bridge has live traffic and Xcode has reached the phone. Turn off Wi-Fi on the phone only. Leave Tailscale and cellular data on.
+3. **Wait for Ready to switch in the Cellular handoff panel.** This confirms live tunnel traffic and a successful Xcode query. While the phone is on the Mac’s network, `ready=true` can also mean direct access. Turn off Wi-Fi on the phone only after the panel confirms the switch. Leave Tailscale and cellular data on.
 4. Look for **Cellular active**, **Local filter → Released**, **Tunnel → Live**, and fresh **Xcode** checks beside the **Keepalive** timer. Run `deploy-ios status` and, if desired, repeat the direct install from step 4. The helper checks Xcode about every seven seconds for up to an hour, using mobile data and battery.
-5. Turn off the switch or choose **Stop Handoff**. Rejoin Wi-Fi for direct access. The temporary filter also rolls back automatically if handoff times out.
+5. To test keepalive, watch fresh Xcode checks for at least **two minutes after filter release**. Confirm `roamrun status "Test Phone" --json` shows `state=ready`, `network=cellular` and `ready=true` for the selected phone. Choose **Stop Handoff**, rejoin Wi-Fi and verify local Xcode access. The temporary filter also rolls back automatically if handoff times out.
+
+If the phone disappears, rejoin the Mac’s Wi-Fi, stop any interrupted handoff and verify rollback. If it disappears when you unplug USB while Wi-Fi is still on, check Xcode pairing, Local Network permission and the saved Tailscale peer before trying again. The [guided test](CELLULAR_HANDOFF.md) covers both cases.
 
 A new bridge still needs Wi-Fi. If the session drops or the phone sleeps, rejoin Wi-Fi and reconnect. If the phone is already on **another Wi-Fi** with internet access, the ordinary bridge can start there. Wait for **Ready for Xcode** before switching to cellular. See `docs/cellular-handoff.md` in the RoamRun checkout for diagnostics.
 
@@ -209,6 +215,8 @@ cd "$HOME/Developer/deploy-ios-roamrun" &&
 CLI and worker changes take effect on their next run. Open a new chat for updated skills. Rerun `/usr/bin/python3 -IB install.py` from the deployment checkout if the installer or LaunchAgent configuration changes.
 
 **Update the fork separately.** Finish installs and stop handoff before quitting RoamRun. From the RoamRun checkout, check that `git branch --show-current` is `feature/cellular-handoff`, then run `git pull --ff-only`, `/usr/bin/python3 -IB scripts/test-handoff.py` and `make app SIGN_ID=-`. Check the signature and helper as in step 2. Move the old Handoff app to a backup location and copy the new bundle to the same path. Leave the CLI link in place. Reopen with `deploy-ios setup`, verify the switch and run `deploy-ios doctor`. Upstream releases and Homebrew upgrades do not update this build.
+
+**Refresh older agent instructions.** The `deploy-ios` links update with this checkout. The optional `roamrun` skill ships inside the Mac app. After rebuilding the fork, inspect `roamrun init --print`. If an existing RoamRun-managed skill still tells you to find another network, review edits and refresh it with `roamrun init --client codex` or `roamrun init --client claude`. Update symlinked skills at their source. Start a new chat.
 
 - **Device unavailable** — Unlock the device, confirm Tailscale is connected at both ends, rejoin Wi-Fi and run `roamrun doctor "Test Phone"`.
 - **Signing fails** — Check the selected team, enabled capabilities and profiles for each app and extension on this Mac.

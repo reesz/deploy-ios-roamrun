@@ -1,6 +1,6 @@
 ---
 name: deploy-ios
-description: Build and deploy ordinary Xcode iOS projects to named physical iPhones or iPads on this Mac with the global deploy-ios CLI and RoamRun over Tailscale. Use for multi-device installs, retry queues, private OTA fallback, and remote device readiness. Exclude simulator-only work and App Store or TestFlight releases.
+description: Use when building or deploying Xcode iOS projects to physical iPhones or iPads with deploy-ios and RoamRun over Tailscale, including same-Wi-Fi cellular handoff, devices disappearing after Wi-Fi is turned off, multi-device installs, retry queues, private OTA fallback and remote device readiness. Exclude simulator-only work and App Store or TestFlight releases.
 ---
 
 # Deploy an iOS build
@@ -15,9 +15,13 @@ Use the installed `deploy-ios` command, normally at `~/.local/bin/deploy-ios`. I
 
 ## Moving to cellular
 
-- Start on Wi-Fi with Tailscale active and **Settings → Network → Keep debugging on cellular** enabled. On a different Wi-Fi wait for **Ready for Xcode**. A lost session needs Wi-Fi again.
-- On the Mac's Wi-Fi use **RoamRun Handoff.app** from the fork. Explain the temporary Mac filter, admin prompt and mobile data cost before starting a handoff. Handle one iPhone at a time. Unplug USB and keep the phone unlocked. From **On this Wi-Fi**, enable **Cellular handoff** for the selected phone. Let the user handle macOS authorization.
-- Only at **Ready to switch** tell the user to disable Wi-Fi on that phone. Confirm **Cellular active**, **Local filter → Released**, and fresh Xcode checks. The filter expires within ten minutes. Keepalive can run for up to an hour. Use **Stop Handoff** and rejoin Wi-Fi to restore local access.
+**Use the Mac's existing Wi-Fi.** The RoamRun fork can prepare a Tailscale iPhone on that network. Older skills may suggest a second network. Check the running Handoff app and use `CELLULAR_HANDOFF.md` at the deployment checkout root for a guided live test.
+
+- If the phone disappeared, rejoin that same Wi-Fi and keep it awake. Check Tailscale on both devices, Xcode pairing and the saved peer. Stop an interrupted handoff and verify rollback. Unplug **USB only**, keep Wi-Fi on and confirm wireless access. A lost bridge needs Wi-Fi to start again.
+- For a requested test, explain the temporary pairing and Bonjour filter (up to ten minutes), admin prompt and mobile data use (keepalive up to one hour). Confirm approval. With no pending jobs, enable **Settings → Network → Keep debugging on cellular** and start the bridge. At **On this Wi-Fi**, enable **Cellular handoff** for one iPhone. The user approves the macOS prompt.
+- Keep Wi-Fi on until the panel shows **Ready to switch**. Confirm visually or ask the user to confirm the exact state. `ready=true` alone can mean direct access. Only then ask them to turn off Wi-Fi on the phone.
+- Confirm **Cellular active**, **Local filter → Released** and **Tunnel → Live**. Monitor fresh Xcode checks for **at least two minutes after release**. Verify `roamrun status "Test Phone" --json` with the saved name shows `state=ready`, `network=cellular` and `ready=true`. Confirm with `xcrun devicectl device info details --device "$UDID"` using the selected phone's saved UDID. End the test with **Stop Handoff**, rejoin Wi-Fi and verify direct access and cleanup.
+- If already bridged on a different Wi-Fi, the ordinary **Ready for Xcode** path also supports moving to cellular with **Keep debugging on cellular** enabled.
 
 ## Build and deliver
 

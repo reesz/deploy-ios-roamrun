@@ -2,6 +2,8 @@
 
 Copy the entire block into Codex or Claude Code on the target Mac. It covers a fresh install and checks existing installations before reuse. Physical device tests are optional.
 
+Already installed? Use the [recovery and live cellular handoff prompt](CELLULAR_HANDOFF.md) if the phone disappeared or an agent suggested a second network.
+
 ```text
 Set up this Mac for direct deployment of ordinary Xcode iOS projects to one or more paired devices
 over Tailscale. Install the RoamRun fork with the Cellular handoff UI, the global deploy-ios
@@ -37,7 +39,9 @@ git clone --branch main "$(repo_url 1503363846)" deploy-ios-roamrun
 
 Read deploy-ios-roamrun/README.md and RoamRun/docs/cellular-handoff.md. Inspect the installer,
 LaunchAgent configuration and bundled helper before running them. Verify the RoamRun branch is
-feature/cellular-handoff and contains the tested commit 3f9be05152c1803e58e775f946532b9a76d2c335.
+feature/cellular-handoff and includes the same-Wi-Fi guidance commit
+74a31f8a164f07b29698f6a478574c3da79ad787.
+Use git merge-base --is-ancestor to allow newer revisions on this branch.
 The upstream cask and main branch lack the switch. Do not install them.
 
 3. In the RoamRun checkout, run /usr/bin/python3 -IB scripts/test-handoff.py, make test and make app
@@ -69,18 +73,28 @@ ambiguous mappings. Check deploy-ios devices, deploy-ios status, deploy-ios doct
 doctor for each saved name. Verify the iPhone's detail page has the Cellular handoff switch. Report
 optional OTA prerequisites separately from direct readiness.
 
+Check roamrun init --print for the fork's same-Wi-Fi guidance. Compare any existing roamrun
+skills with that output. If an older managed copy tells me to change networks, preserve edits
+and refresh the relevant copy with roamrun init --client codex or roamrun init --client claude
+after verifying the new app. Respect symlinks. Explain when to start a fresh chat.
+
 6. Stop after setup and read-only checks unless I request a live test. Do not change firewall rules,
 router settings, tailnet DNS or HTTPS settings, enable Funnel, publish a build, install on a phone
 or queue a deployment during setup. Explain the following optional tests.
 
-For a cellular test, confirm the phone and I are ready for a temporary Mac filter and mobile data
-use. Start on the same Wi-Fi, Tailscale on both, no USB, phone awake and unlocked, no pending jobs.
-Enable Settings → Network → Keep debugging on cellular. At On this Wi-Fi, switch on Cellular handoff
-for one iPhone. I approve the Mac prompt. Local pairing and Bonjour for that phone can be filtered
-for up to ten minutes. Tell me to turn Wi-Fi off on the phone only when Ready to switch appears.
-Check Cellular active, Local filter Released, Tunnel Live and repeated successful Xcode checks after
-release. Keepalive can use cellular data for up to one hour. End the test with Stop Handoff, have me
-rejoin Wi-Fi and verify local access. A new session requires Wi-Fi.
+For a requested live test, read CELLULAR_HANDOFF.md in the deploy-ios-roamrun checkout.
+This fork prepares the tunnel on the Mac's existing Wi-Fi. A second network is unnecessary.
+If I already turned Wi-Fi off and the iPhone disappeared, have me rejoin that same Wi-Fi.
+Keep Tailscale on at both ends, the phone awake and unlocked, and finish pending jobs first.
+Tell me to unplug USB ONLY and confirm wireless Xcode access before trying handoff.
+Explain the temporary pairing and Bonjour filter (up to ten minutes) and mobile data use
+(keepalive up to one hour). Confirm my approval and let me handle the Mac admin prompt.
+Enable Settings → Network → Keep debugging on cellular and start the bridge. At On this Wi-Fi,
+switch on Cellular handoff for one iPhone. Keep Wi-Fi on until the handoff panel says Ready
+to switch. Verify the panel or ask me to confirm it. A VPN connection or ready=true alone
+is insufficient. Only then ask me to turn off Wi-Fi on the phone. Verify Cellular active,
+Local filter Released, Tunnel Live and repeated Xcode checks for at least two minutes after
+filter release. End with Stop Handoff, rejoin Wi-Fi and verify rollback and local Xcode access.
 
 For a first app test, have me specify the project, scheme and intended devices. Start with
 --dry-run, then --build-only. Only with my approval run the install with --no-ota --no-queue
